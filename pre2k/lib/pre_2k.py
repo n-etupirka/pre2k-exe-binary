@@ -80,6 +80,9 @@ class Pre2k:
             except ldap3.core.exceptions.LDAPBindError as e:
                 logger.error(f'Error: {str(e)}')
                 exit()
+            except RuntimeError as e:
+                logger.error(str(e))
+                exit()
             finder=MachineHunter(ldap_server, ldap_session, domain=self.domain, target_dom=self.target_dom, targeted=self.targeted)
             self. creds = finder.fetch_computers(ldap_session)
             self.pw_spray()
@@ -191,12 +194,21 @@ class Pre2k:
     def parse_input(self):
         y = self.inputfile.read().split("\n")
         for i in y:
-            if len(i) >= 16:
-                # if accountname is 15 chars or more pw is first 14
-                credentials = i + ":" + i.lower()[:-2]
+            i = i.strip()
+            if not i:  # Skip empty lines
+                continue
+            # Normalize the hostname (drop any trailing $ so we control where it goes)
+            name = i[:-1] if i.endswith("$") else i
+            if len(name) >= 15:
+                # accountname is 15 chars or more; the pre-2k password is the
+                # first 14 chars in lowercase. The account itself is the
+                # (truncated) name with the trailing $, which must be kept.
+                username = name[:15] + "$"
+                password = name.lower()[:14]
             else:
-                credentials = i + ":" + i.lower()[:-1]
-            self.creds.append(credentials)
+                username = name + "$"
+                password = name.lower()
+            self.creds.append(f"{username}:{password}")
 
 
     def printlog(self, line):
@@ -211,7 +223,7 @@ class Pre2k:
                                 ___    __         
                               /'___`\ /\ \        
  _____   _ __    __          /\_\ /\ \\\\ \ \/'\    
-/\ '__`\/\`'__\/'__`\ _______\/_/// /__\ \ , <    
+/\ '__`\/\`'__\/'__`\ _______\/_/// /__\ \ , <  
 \ \ \L\ \ \ \//\  __//\______\  // /_\ \\\\ \ \\\\`\  
  \ \ ,__/\ \_\\\\ \____\/______/ /\______/ \ \_\ \_\\
   \ \ \/  \/_/ \/____/         \/_____/   \/_/\/_/
